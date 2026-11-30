@@ -1,0 +1,16 @@
+.root {
+    -bg: #111312;
+    -surface: #1A1D1C;
+    -surface-2: #242827;
+    -border: #2D3230;
+    -text: #ECEEED;
+    -muted: #8E9591;
+    -accent: #2DB5A3;
+    -accent-hover: #4CC9B8;
+    -accent-text: #06201C;
+    -accent-soft: #173431;
+    -danger: #F0776C;
+    -danger-soft: #3A1E1B;
+    -warn: #E5B94A;
+    -warn-soft: #382F17;
+}
