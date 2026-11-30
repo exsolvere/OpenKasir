@@ -1,16 +1,18 @@
 .root {
-    -bg: #F6F6F3;
+    -bg: #F4F6FA;
     -surface: #FFFFFF;
-    -surface-2: #EFEFEA;
-    -border: #E2E2DC;
-    -text: #191919;
-    -muted: #6C6C66;
-    -accent: #0F766E;
-    -accent-hover: #115E59;
+    -surface-2: #F0F3F8;
+    -border: #E4E7EC;
+    -text: #101828;
+    -muted: #667085;
+    -accent: #2F6FED;
+    -accent-hover: #1E5AD7;
     -accent-text: #FFFFFF;
-    -accent-soft: #E1F0EE;
-    -danger: #B42318;
-    -danger-soft: #FBEAE8;
-    -warn: #9A6700;
-    -warn-soft: #FFF3D3;
+    -accent-soft: #EEF4FF;
+    -danger: #D92D20;
+    -danger-soft: #FEF3F2;
+    -warn: #B54708;
+    -warn-soft: #FFFAEB;
+    -success: #067647;
+    -success-soft: #ECFDF3;
 }

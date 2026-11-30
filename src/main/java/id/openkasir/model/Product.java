@@ -14,6 +14,7 @@ public class Product implements Identifiable, Serializable {
     private boolean trackStock;
     private int stock;
     private int minStock;
+    private String imagePath = "";
 
     public Product(String name, String category, long price, boolean trackStock, int stock, int minStock) {
         setName(name);
@@ -32,6 +33,7 @@ public class Product implements Identifiable, Serializable {
     public boolean isTrackStock() { return trackStock; }
     public int getStock() { return stock; }
     public int getMinStock() { return minStock; }
+    public String getImagePath() { return imagePath == null ? "" : imagePath; }
 
     public void setName(String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Nama produk wajib diisi");
@@ -60,6 +62,10 @@ public class Product implements Identifiable, Serializable {
     public void setMinStock(int minStock) {
         if (minStock < 0) throw new IllegalArgumentException("Stok minimum tidak boleh negatif");
         this.minStock = minStock;
+    }
+
+    public void setImagePath(String imagePath) {
+        this.imagePath = imagePath == null ? "" : imagePath.trim();
     }
 
     public boolean isOutOfStock() { return trackStock && stock <= 0; }

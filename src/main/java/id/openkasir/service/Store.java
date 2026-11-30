@@ -43,6 +43,7 @@ public final class Store {
         dataDir = Paths.get(System.getProperty("user.home"), ".openkasir");
         try {
             Files.createDirectories(dataDir.resolve("receipts"));
+            Files.createDirectories(dataDir.resolve("images"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -70,6 +71,23 @@ public final class Store {
             products.save(new Product("Es Teh", "Minuman", 5000, false, 0, 0));
             products.save(new Product("Kopi Hitam", "Minuman", 8000, false, 0, 0));
             products.save(new Product("Air Mineral", "Minuman", 4000, true, 48, 12));
+        }
+        Map<String, String> defaultImages = Map.of(
+                "nasi goreng", "/images/nasigoreng.jpg",
+                "mie goreng", "/images/miegoreng.jpg",
+                "ayam bakar", "/images/ayambakar.jpg",
+                "es teh", "/images/esteh.jpg",
+                "kopi hitam", "/images/kopihitam.jpg",
+                "air mineral", "/images/airmineral.jpg"
+        );
+        for (Product p : products.findAll()) {
+            if (p.getImagePath().isEmpty()) {
+                String img = defaultImages.get(p.getName().toLowerCase());
+                if (img != null) {
+                    p.setImagePath(img);
+                    products.save(p);
+                }
+            }
         }
     }
 
