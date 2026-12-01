@@ -1,15 +1,26 @@
 package id.openkasir.ui;
 
-import id.openkasir.service.Store;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+
+import id.openkasir.service.Store;
 import javafx.scene.Scene;
 import javafx.scene.control.DialogPane;
+import javafx.scene.text.Font;
 
 /** Mengatur mode terang / gelap lewat pergantian stylesheet. */
 public final class Theme {
     private static final List<Scene> SCENES = new ArrayList<>();
     private static boolean dark;
+    static {
+    for (String f : new String[]{"Montserrat-Regular.ttf", "Montserrat-Bold.ttf"}) {
+        try (InputStream in = Theme.class.getResourceAsStream("/fonts/" + f)) {
+            if (in != null) Font.loadFont(in, 13);
+        } catch (IOException ignored) { }
+    }
+}
 
     private Theme() {}
 
