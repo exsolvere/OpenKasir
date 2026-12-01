@@ -123,13 +123,23 @@ public class PosView implements View {
                 totalRow);
         summary.getStyleClass().add("summary-box");
 
-        discountField.setPromptText("Diskon (5000 / 10%)");
+        discountField.setPromptText("Diskon");
+        discountField.setAlignment(Pos.CENTER);
+        discountField.setPrefWidth(0);
+        discountField.setMaxWidth(Double.MAX_VALUE);
         discountField.setOnAction(e -> applyDiscount());
         HBox.setHgrow(discountField, Priority.ALWAYS);
+
         applyDiscountBtn = Ui.button("Terapkan", "btn-compact", this::applyDiscount);
-        applyDiscountBtn.setMinWidth(Region.USE_PREF_SIZE);
+        applyDiscountBtn.setPrefWidth(0);
+        applyDiscountBtn.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(applyDiscountBtn, Priority.ALWAYS);
+
         Button holdBtn = Ui.button("Tahan", "btn-compact", this::holdOrder);
-        holdBtn.setMinWidth(Region.USE_PREF_SIZE);
+        holdBtn.setPrefWidth(0);
+        holdBtn.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(holdBtn, Priority.ALWAYS);
+
         HBox promoRow = new HBox(8, discountField, applyDiscountBtn, holdBtn);
         promoRow.setAlignment(Pos.CENTER_LEFT);
 

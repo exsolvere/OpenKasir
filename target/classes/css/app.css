@@ -245,7 +245,51 @@
     -fx-font-weight: bold;
 }
 
-/* ---------- Topbar & Navigasi ---------- */
+/* ---------- Window Frame & Topbar ---------- */
+.window-shell {
+    -fx-background-color: -bg;
+    -fx-border-color: -border;
+    -fx-border-width: 1;
+}
+
+.win-bar {
+    -fx-background-color: -surface;
+    -fx-border-color: transparent transparent -border transparent;
+    -fx-padding: 0 0 0 14;
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+}
+
+.win-title {
+    -fx-font-size: 12px;
+    -fx-text-fill: -muted;
+    -fx-font-weight: bold;
+}
+
+.win-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-min-width: 42;
+    -fx-pref-width: 42;
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+    -fx-padding: 0;
+    -fx-font-size: 12px;
+    -fx-text-fill: -muted;
+}
+
+.win-btn:hover {
+    -fx-background-color: -surface-2;
+    -fx-text-fill: -text;
+}
+
+.win-close:hover {
+    -fx-background-color: -danger;
+    -fx-text-fill: #FFFFFF;
+}
+
 .topbar {
     -fx-background-color: -surface;
     -fx-border-color: transparent transparent -border transparent;
