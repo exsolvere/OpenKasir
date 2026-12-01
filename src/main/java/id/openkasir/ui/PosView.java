@@ -126,8 +126,10 @@ public class PosView implements View {
         discountField.setPromptText("Diskon (5000 / 10%)");
         discountField.setOnAction(e -> applyDiscount());
         HBox.setHgrow(discountField, Priority.ALWAYS);
-        applyDiscountBtn = Ui.button("Terapkan", "", this::applyDiscount);
-        Button holdBtn = Ui.button("Tahan", "", this::holdOrder);
+        applyDiscountBtn = Ui.button("Terapkan", "btn-compact", this::applyDiscount);
+        applyDiscountBtn.setMinWidth(Region.USE_PREF_SIZE);
+        Button holdBtn = Ui.button("Tahan", "btn-compact", this::holdOrder);
+        holdBtn.setMinWidth(Region.USE_PREF_SIZE);
         HBox promoRow = new HBox(8, discountField, applyDiscountBtn, holdBtn);
         promoRow.setAlignment(Pos.CENTER_LEFT);
 
