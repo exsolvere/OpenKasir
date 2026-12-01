@@ -1,7 +1,7 @@
 /* ---------- Dasar ---------- */
 .root {
     -fx-font-family: "Montserrat", "Segoe UI", sans-serif;
-    -fx-font-weight: bold;
+    -fx-font-weight: normal;
     -fx-font-size: 13px;
     -fx-background-color: -bg;
     -fx-base: -surface-2;
