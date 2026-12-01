@@ -24,14 +24,9 @@ public class MainView implements View {
         Store store = Store.get();
         User user = store.currentUser();
 
-        // Kiri: ikon & nama brand
-        StackPane brandIcon = new StackPane(Ui.label("OK", "brand-icon-text"));
-        brandIcon.getStyleClass().add("brand-icon");
-        VBox brandText = new VBox(0,
-                Ui.label("OpenKasir", "brand"),
-                Ui.label(store.settings().getStoreName(), "brand-sub"));
-        brandText.setAlignment(Pos.CENTER_LEFT);
-        HBox brandBox = new HBox(10, brandIcon, brandText);
+        // Kiri: nama aplikasi
+        Label brand = Ui.label("OpenKasir", "brand");
+        HBox brandBox = new HBox(brand);
         brandBox.setAlignment(Pos.CENTER_LEFT);
 
         // Tengah: menu navigasi horizontal

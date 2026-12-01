@@ -628,6 +628,10 @@
 }
 
 .check-box .mark {
+    -fx-background-color: transparent;
+}
+
+.check-box:selected .mark {
     -fx-background-color: -accent-text;
 }
 

@@ -9,6 +9,7 @@ import id.openkasir.ui.Ui;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Font;
 import javafx.stage.Stage;
 
 public class App extends Application {
@@ -16,6 +17,8 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
+        Font.loadFont(App.class.getResourceAsStream("/fonts/Montserrat-Regular.ttf"), 13);
+        Font.loadFont(App.class.getResourceAsStream("/fonts/Montserrat-Bold.ttf"), 13);
         Store store = Store.get();
         Theme.setDark(store.settings().isDarkMode());
         scene = new Scene(new StackPane(), 1280, 800);
