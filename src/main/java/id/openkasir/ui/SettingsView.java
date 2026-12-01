@@ -4,6 +4,7 @@ import id.openkasir.model.Admin;
 import id.openkasir.model.Cashier;
 import id.openkasir.model.Settings;
 import id.openkasir.model.User;
+import id.openkasir.service.MidtransClient;
 import id.openkasir.service.Store;
 import java.io.File;
 import java.util.Optional;
@@ -23,6 +24,7 @@ public class SettingsView implements View {
     private final Store store = Store.get();
     private final ScrollPane scroll = new ScrollPane();
     private final TableView<User> users = new TableView<>();
+    private Runnable refreshMidtrans = () -> {};
 
     public SettingsView() {
         Settings s = store.settings();
@@ -62,6 +64,9 @@ public class SettingsView implements View {
         });
         VBox storeCard = card("Toko & struk", g, save);
 
+        // ----- Pembayaran online (Midtrans) -----
+        VBox midtransCard = buildMidtransCard();
+
         // ----- Pengguna -----
         users.getColumns().add(Ui.<User>textCol("Username", User::getUsername, 140));
         users.getColumns().add(Ui.<User>textCol("Nama", User::getDisplayName, 160));
@@ -81,7 +86,7 @@ public class SettingsView implements View {
                 Ui.button("Restore data", "btn-danger", this::restore));
         VBox dataCard = card("Data", path, dataActions);
 
-        VBox content = new VBox(16, Ui.label("Pengaturan", "title"), storeCard, userCard, dataCard);
+        VBox content = new VBox(16, Ui.label("Pengaturan", "title"), storeCard, midtransCard, userCard, dataCard);
         content.setPadding(new Insets(24));
         content.setMaxWidth(760);
         StackPane holder = new StackPane(content);
@@ -95,7 +100,85 @@ public class SettingsView implements View {
     public Parent root() { return scroll; }
 
     @Override
-    public void onShow() { refreshUsers(); }
+    public void onShow() {
+        refreshUsers();
+        refreshMidtrans.run();
+    }
+
+    private VBox buildMidtransCard() {
+        Settings s = store.settings();
+        PasswordField serverKey = new PasswordField();
+        ComboBox<String> env = new ComboBox<>(FXCollections.observableArrayList(
+                "Sandbox (uji coba)", "Production (uang asli)"));
+        env.getSelectionModel().select(s.isMidtransProduction() ? 1 : 0);
+        Label state = new Label();
+
+        Runnable refresh = () -> {
+            boolean on = store.isMidtransConfigured();
+            serverKey.setPromptText(on ? "Tersimpan terenkripsi. Isi hanya untuk mengganti"
+                    : "SB-Mid-server-... atau Mid-server-...");
+            state.setText(on
+                    ? "Aktif (" + (s.isMidtransProduction() ? "Production" : "Sandbox") + "). QRIS dan Virtual Account tersedia di kasir."
+                    : "Belum diisi. QRIS dan Virtual Account nonaktif.");
+            state.getStyleClass().setAll("label", on ? "accent-text" : "muted");
+        };
+        refresh.run();
+        refreshMidtrans = refresh;
+
+        Label help = Ui.label("Pakai Server Key milik akun Midtrans kamu (Dashboard > Settings > General Credentials). "
+                + "Key disimpan terenkripsi (AES-256) di komputer ini dan tidak ikut backup, "
+                + "jadi setelah restore di komputer lain key perlu diisi ulang. "
+                + "Beri akses Write ke semua permission.", "muted-small");
+        help.setWrapText(true);
+
+        GridPane g = Ui.form();
+        Ui.formRow(g, 0, "Server Key", serverKey);
+        Ui.formRow(g, 1, "Mode", env);
+
+        Button save = Ui.button("Simpan", "btn-primary", () -> {
+            try {
+                boolean prod = env.getSelectionModel().getSelectedIndex() == 1;
+                String key = serverKey.getText().trim();
+                if (!key.isEmpty()) store.saveMidtransKey(key, prod);
+                else if (store.isMidtransConfigured()) store.changeMidtransEnvironment(prod);
+                else throw new IllegalArgumentException("Isi Server Key dulu");
+                serverKey.clear();
+                refresh.run();
+                Ui.toast("Pengaturan Midtrans disimpan");
+            } catch (IllegalArgumentException ex) {
+                Ui.error(ex.getMessage());
+            }
+        });
+        Button test = Ui.button("Tes koneksi", "", () -> {
+            java.util.Optional<MidtransClient> c = store.midtrans();
+            if (c.isEmpty()) {
+                Ui.toast("Simpan Server Key dulu");
+                return;
+            }
+            Task<Boolean> task = new Task<>() {
+                @Override
+                protected Boolean call() throws Exception {
+                    return c.get().verifyKey();
+                }
+            };
+            task.setOnSucceeded(e -> {
+                if (task.getValue()) Ui.info("Server Key diterima Midtrans.");
+                else Ui.error("Server Key ditolak Midtrans. Cek key dan pilihan mode (Sandbox/Production).");
+            });
+            task.setOnFailed(e -> Ui.error(task.getException().getMessage()));
+            Thread t = new Thread(task, "openkasir-midtrans-test");
+            t.setDaemon(true);
+            t.start();
+        });
+        Button remove = Ui.button("Hapus key", "btn-danger", () -> {
+            if (!store.isMidtransConfigured() && store.settings().getMidtransKeyEnc().isEmpty()) return;
+            if (Ui.confirm("Hapus Server Key? QRIS dan Virtual Account akan nonaktif.", "Hapus")) {
+                store.clearMidtransKey();
+                refresh.run();
+            }
+        });
+        return card("Pembayaran online (Midtrans)", state, g, help, new HBox(8, save, test, remove));
+    }
 
     private VBox card(String title, javafx.scene.Node... nodes) {
         VBox box = new VBox(14, Ui.label(title, "subtitle"));

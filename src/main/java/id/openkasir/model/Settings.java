@@ -14,6 +14,8 @@ public class Settings implements Identifiable, Serializable {
     private double servicePercent = 0;
     private int paperChars = 32;
     private boolean darkMode = false;
+    private String midtransKeyEnc = "";
+    private boolean midtransProduction = false;
 
     @Override
     public String getId() { return ID; }
@@ -34,6 +36,12 @@ public class Settings implements Identifiable, Serializable {
     public void setPaperChars(int v) { paperChars = v; }
     public boolean isDarkMode() { return darkMode; }
     public void setDarkMode(boolean v) { darkMode = v; }
+
+    /** Server Key Midtrans dalam bentuk terenkripsi (lihat SecretService). */
+    public String getMidtransKeyEnc() { return midtransKeyEnc == null ? "" : midtransKeyEnc; }
+    public void setMidtransKeyEnc(String v) { midtransKeyEnc = v == null ? "" : v; }
+    public boolean isMidtransProduction() { return midtransProduction; }
+    public void setMidtransProduction(boolean v) { midtransProduction = v; }
 
     private static double checkPercent(double v) {
         if (v < 0 || v > 100) throw new IllegalArgumentException("Persentase harus antara 0 dan 100");

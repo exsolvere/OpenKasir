@@ -21,6 +21,7 @@ public class Order implements Identifiable, Serializable {
     private String discountInput = "";
     private long subtotal, discount, service, tax, total, tendered, change;
     private String paymentMethod = "";
+    private String gatewayRef = "";
 
     public Order(String id, Status status) {
         this.id = id;
@@ -64,6 +65,9 @@ public class Order implements Identifiable, Serializable {
     public void setTendered(long tendered) { this.tendered = tendered; }
     public long getChange() { return change; }
     public void setChange(long change) { this.change = change; }
+    /** order_id di Midtrans untuk pembayaran QRIS / Virtual Account (kosong untuk tunai). */
+    public String getGatewayRef() { return gatewayRef == null ? "" : gatewayRef; }
+    public void setGatewayRef(String gatewayRef) { this.gatewayRef = gatewayRef == null ? "" : gatewayRef; }
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
 }

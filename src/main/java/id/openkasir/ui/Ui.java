@@ -16,16 +16,37 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import javafx.stage.PopupWindow;
+import javafx.stage.Window;
+import javafx.scene.image.Image;
 
 /** Kumpulan helper kecil supaya kode layar tetap ringkas. */
 public final class Ui {
     private static Stage owner;
+    private static final Image APP_ICON = loadIcon();
 
     private Ui() {}
 
-    public static void setOwner(Stage stage) { owner = stage; }
+    public static void setOwner(Stage stage) {
+        owner = stage;
+        applyIcon(stage);
+    }
 
     public static Stage owner() { return owner; }
+
+    public static void applyIcon(Stage stage) {
+        if (stage != null && APP_ICON != null && !stage.getIcons().contains(APP_ICON)) {
+            stage.getIcons().add(APP_ICON);
+        }
+    }
+
+    private static Image loadIcon() {
+        try (var is = Ui.class.getResourceAsStream("/images/logo.png")) {
+            return is != null ? new Image(is) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     // ---------- Komponen ----------
 
@@ -139,10 +160,25 @@ public final class Ui {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
-    // ---------- Dialog & notifikasi ----------
+// ---------- Dialog & notifikasi ----------
+
+    private static Window activeOwner() {
+        Window top = null;
+        for (Window w : Window.getWindows()) {
+            if (!w.isShowing() || w instanceof PopupWindow) continue;
+            if (w.isFocused()) return w;
+            top = w;
+        }
+        return top != null ? top : owner;
+    }
 
     public static void style(Dialog<?> d) {
-        if (owner != null) d.initOwner(owner);
+        style(d, activeOwner());
+    }
+
+    public static void style(Dialog<?> d, Window customOwner) {
+        if (customOwner != null) d.initOwner(customOwner);
+        else if (d.getDialogPane().getScene().getWindow() instanceof Stage s) applyIcon(s);
         d.setHeaderText(null);
         d.setGraphic(null);
         Theme.applyTo(d.getDialogPane());
@@ -179,7 +215,8 @@ public final class Ui {
     }
 
     public static void toast(String message) {
-        if (owner == null) return;
+        Window target = activeOwner();
+        if (target == null) return;
         Label l = new Label(message);
         StackPane pane = new StackPane(l);
         pane.getStyleClass().addAll("root", "toast");
@@ -187,10 +224,10 @@ public final class Ui {
         Popup popup = new Popup();
         popup.getContent().add(pane);
         popup.setOnShown(e -> {
-            popup.setX(owner.getX() + (owner.getWidth() - popup.getWidth()) / 2);
-            popup.setY(owner.getY() + owner.getHeight() - 110);
+            popup.setX(target.getX() + (target.getWidth() - popup.getWidth()) / 2);
+            popup.setY(target.getY() + target.getHeight() - 110);
         });
-        popup.show(owner);
+        popup.show(target);
         PauseTransition wait = new PauseTransition(Duration.seconds(2.2));
         wait.setOnFinished(e -> popup.hide());
         wait.play();

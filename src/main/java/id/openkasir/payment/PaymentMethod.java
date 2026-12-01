@@ -15,6 +15,9 @@ public abstract class PaymentMethod {
     /** Menghitung kembalian atau melempar exception bila pembayaran tidak valid. */
     public abstract long computeChange(long total, long tendered) throws InvalidPaymentException;
 
+    /** true bila pembayaran diproses lewat payment gateway (butuh Server Key Midtrans). */
+    public boolean usesGateway() { return false; }
+
     @Override
     public String toString() { return getName(); }
 }

@@ -3,13 +3,7 @@ package id.openkasir.ui;
 import id.openkasir.model.Product;
 import id.openkasir.service.Store;
 import id.openkasir.util.Money;
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Optional;
-import java.util.UUID;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
@@ -24,7 +18,6 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 
 public class ProductsView implements View {
     private final Store store = Store.get();
@@ -45,6 +38,7 @@ public class ProductsView implements View {
                     || p.getCategory().toLowerCase().contains(q));
         });
         HBox head = new HBox(10, Ui.label("Produk", "title"), Ui.grow(), search,
+                Ui.button("Kategori", "", this::manageCategories),
                 Ui.button("Tambah produk", "btn-primary", this::add));
         head.setAlignment(Pos.CENTER_LEFT);
 
@@ -78,6 +72,71 @@ public class ProductsView implements View {
 
     @Override
     public void onShow() { items.setAll(store.products()); }
+
+    /** Tambah, ganti nama, dan hapus kategori. */
+    private void manageCategories() {
+        Dialog<ButtonType> d = new Dialog<>();
+        Ui.style(d);
+        d.setTitle("Kelola kategori");
+
+        ListView<String> list = new ListView<>();
+        list.setPrefSize(400, 300);
+        list.setCellFactory(v -> new ListCell<String>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item + "   ·   " + store.productCount(item) + " produk");
+            }
+        });
+        Runnable reload = () -> list.getItems().setAll(store.categories());
+        reload.run();
+
+        Button add = Ui.button("Tambah", "btn-primary", () ->
+                Ui.prompt("Kategori baru", "Nama kategori:", "").ifPresent(name -> {
+                    try {
+                        store.addCategory(name);
+                        reload.run();
+                    } catch (IllegalArgumentException ex) {
+                        Ui.error(ex.getMessage());
+                    }
+                }));
+        Button rename = Ui.button("Ganti nama", "", () -> {
+            String sel = list.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                Ui.toast("Pilih kategori dulu");
+                return;
+            }
+            Ui.prompt("Ganti nama", "Nama baru untuk \"" + sel + "\":", sel).ifPresent(name -> {
+                try {
+                    store.renameCategory(sel, name);
+                    reload.run();
+                } catch (IllegalArgumentException ex) {
+                    Ui.error(ex.getMessage());
+                }
+            });
+        });
+        Button delete = Ui.button("Hapus", "btn-danger", () -> {
+            String sel = list.getSelectionModel().getSelectedItem();
+            if (sel == null) {
+                Ui.toast("Pilih kategori dulu");
+                return;
+            }
+            if (!Ui.confirm("Hapus kategori \"" + sel + "\"?", "Hapus")) return;
+            try {
+                store.deleteCategory(sel);
+                reload.run();
+            } catch (IllegalArgumentException ex) {
+                Ui.error(ex.getMessage());
+            }
+        });
+
+        VBox body = new VBox(12, list, new HBox(8, add, rename, delete));
+        body.setPadding(new Insets(8));
+        d.getDialogPane().setContent(body);
+        d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        d.showAndWait();
+        onShow();
+    }
 
     private void add() {
         form(null).ifPresent(p -> {
@@ -129,48 +188,16 @@ public class ProductsView implements View {
         minStock.setText(existing == null ? "5" : String.valueOf(existing.getMinStock()));
         stock.disableProperty().bind(track.selectedProperty().not());
         minStock.disableProperty().bind(track.selectedProperty().not());
-
-        String[] selectedImg = {existing == null ? "" : existing.getImagePath()};
-        Label imgLabel = Ui.label(selectedImg[0].isEmpty() ? "Belum ada foto" : Path.of(selectedImg[0]).getFileName().toString(), "muted-small");
-        imgLabel.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(imgLabel, Priority.ALWAYS);
-        Button pickImg = Ui.button("Pilih Foto", "", () -> {
-            FileChooser fc = new FileChooser();
-            fc.setTitle("Pilih Foto Produk");
-            fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Gambar", "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif"));
-            File f = fc.showOpenDialog(Ui.owner());
-            if (f != null) {
-                try {
-                    String fn = f.getName();
-                    String ext = fn.contains(".") ? fn.substring(fn.lastIndexOf('.')) : ".jpg";
-                    Path target = store.dataDir().resolve("images").resolve(UUID.randomUUID() + ext);
-                    Files.createDirectories(target.getParent());
-                    Files.copy(f.toPath(), target, StandardCopyOption.REPLACE_EXISTING);
-                    selectedImg[0] = target.toString();
-                    imgLabel.setText(fn);
-                } catch (IOException ex) {
-                    Ui.error("Gagal menyalin foto: " + ex.getMessage());
-                }
-            }
-        });
-        Button clearImg = Ui.button("Hapus", "btn-ghost", () -> {
-            selectedImg[0] = "";
-            imgLabel.setText("Belum ada foto");
-        });
-        HBox imgRow = new HBox(8, imgLabel, pickImg, clearImg);
-        imgRow.setAlignment(Pos.CENTER_LEFT);
-
         Label error = Ui.label("", "danger-text");
 
         GridPane g = Ui.form();
         Ui.formRow(g, 0, "Nama", name);
         Ui.formRow(g, 1, "Kategori", category);
         Ui.formRow(g, 2, "Harga (Rp)", price);
-        Ui.formRow(g, 3, "Foto", imgRow);
-        g.add(track, 1, 4);
-        Ui.formRow(g, 5, "Stok saat ini", stock);
-        Ui.formRow(g, 6, "Peringatan menipis", minStock);
-        g.add(error, 1, 7);
+        g.add(track, 1, 3);
+        Ui.formRow(g, 4, "Stok saat ini", stock);
+        Ui.formRow(g, 5, "Peringatan menipis", minStock);
+        g.add(error, 1, 6);
         VBox body = new VBox(g);
         body.setPadding(new Insets(8));
         d.getDialogPane().setContent(body);
@@ -188,7 +215,6 @@ public class ProductsView implements View {
                 String cat = category.getEditor().getText();
                 if (existing == null) {
                     out[0] = new Product(name.getText(), cat, Ui.moneyValue(price), tracked, st, min);
-                    out[0].setImagePath(selectedImg[0]);
                 } else {
                     existing.setName(name.getText());
                     existing.setCategory(cat);
@@ -196,7 +222,6 @@ public class ProductsView implements View {
                     existing.setTrackStock(tracked);
                     if (tracked) existing.setStock(st);
                     existing.setMinStock(min);
-                    existing.setImagePath(selectedImg[0]);
                     out[0] = existing;
                 }
             } catch (IllegalArgumentException ex) {

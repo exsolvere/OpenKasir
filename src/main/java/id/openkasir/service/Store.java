@@ -36,6 +36,8 @@ public final class Store {
     private final Repository<Order> orders;
     private final Repository<StockMovement> movements;
     private final Repository<Settings> settingsRepo;
+    private final Repository<Category> categoryRepo;
+    private final SecretService secrets;
     private final Settings settings;
     private User currentUser;
 
@@ -43,7 +45,6 @@ public final class Store {
         dataDir = Paths.get(System.getProperty("user.home"), ".openkasir");
         try {
             Files.createDirectories(dataDir.resolve("receipts"));
-            Files.createDirectories(dataDir.resolve("images"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -52,6 +53,12 @@ public final class Store {
         orders = new FileRepository<>(dataDir, "orders");
         movements = new FileRepository<>(dataDir, "movements");
         settingsRepo = new FileRepository<>(dataDir, "settings");
+        categoryRepo = new FileRepository<>(dataDir, "categories");
+        try {
+            secrets = new SecretService(dataDir.resolve("secret.key"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         settings = settingsRepo.findById(Settings.ID).orElseGet(() -> {
             Settings s = new Settings();
             settingsRepo.save(s);
@@ -71,23 +78,6 @@ public final class Store {
             products.save(new Product("Es Teh", "Minuman", 5000, false, 0, 0));
             products.save(new Product("Kopi Hitam", "Minuman", 8000, false, 0, 0));
             products.save(new Product("Air Mineral", "Minuman", 4000, true, 48, 12));
-        }
-        Map<String, String> defaultImages = Map.of(
-                "nasi goreng", "/images/nasigoreng.jpg",
-                "mie goreng", "/images/miegoreng.jpg",
-                "ayam bakar", "/images/ayambakar.jpg",
-                "es teh", "/images/esteh.jpg",
-                "kopi hitam", "/images/kopihitam.jpg",
-                "air mineral", "/images/airmineral.jpg"
-        );
-        for (Product p : products.findAll()) {
-            if (p.getImagePath().isEmpty()) {
-                String img = defaultImages.get(p.getName().toLowerCase());
-                if (img != null) {
-                    p.setImagePath(img);
-                    products.save(p);
-                }
-            }
         }
     }
 
@@ -158,9 +148,111 @@ public final class Store {
 
     public Optional<Product> findProduct(String id) { return products.findById(id); }
 
+    /** Semua kategori: yang dibuat manual ditambah yang sudah dipakai produk. */
     public List<String> categories() {
-        return products.findAll().stream().map(Product::getCategory)
-                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.toList());
+        Map<String, String> byLower = new TreeMap<>();
+        for (Category c : categoryRepo.findAll()) byLower.putIfAbsent(c.getName().toLowerCase(), c.getName());
+        for (Product p : products.findAll()) byLower.putIfAbsent(p.getCategory().toLowerCase(), p.getCategory());
+        return new ArrayList<>(byLower.values());
+    }
+
+    public int productCount(String category) {
+        return (int) products.findAll().stream().filter(p -> p.getCategory().equalsIgnoreCase(category)).count();
+    }
+
+    public void addCategory(String name) {
+        Category c = new Category(name);
+        if (categories().stream().anyMatch(x -> x.equalsIgnoreCase(c.getName()))) {
+            throw new IllegalArgumentException("Kategori \"" + c.getName() + "\" sudah ada");
+        }
+        categoryRepo.save(c);
+    }
+
+    /** Mengganti nama kategori, termasuk pada semua produk yang memakainya. */
+    public void renameCategory(String oldName, String newName) {
+        Category check = new Category(newName); // validasi nama
+        String target = check.getName();
+        boolean clash = categories().stream()
+                .anyMatch(x -> x.equalsIgnoreCase(target) && !x.equalsIgnoreCase(oldName));
+        if (clash) throw new IllegalArgumentException("Kategori \"" + target + "\" sudah ada");
+        for (Category c : categoryRepo.findAll()) {
+            if (c.getName().equalsIgnoreCase(oldName)) {
+                c.setName(target);
+                categoryRepo.save(c);
+            }
+        }
+        for (Product p : products.findAll()) {
+            if (p.getCategory().equalsIgnoreCase(oldName)) {
+                p.setCategory(target);
+                products.save(p);
+            }
+        }
+    }
+
+    public void deleteCategory(String name) {
+        int used = productCount(name);
+        if (used > 0) {
+            throw new IllegalArgumentException(used + " produk masih memakai kategori ini. Pindahkan produknya dulu.");
+        }
+        for (Category c : categoryRepo.findAll()) {
+            if (c.getName().equalsIgnoreCase(name)) categoryRepo.delete(c.getId());
+        }
+    }
+
+    // ---------- Midtrans ----------
+
+    private Optional<String> midtransServerKey() {
+        String enc = settings.getMidtransKeyEnc();
+        return enc.isEmpty() ? Optional.empty() : secrets.decrypt(enc);
+    }
+
+    /** true bila Server Key tersimpan dan bisa didekripsi di komputer ini. */
+    public boolean isMidtransConfigured() { return midtransServerKey().isPresent(); }
+
+    public Optional<MidtransClient> midtrans() {
+        // Properti openkasir.midtrans.baseurl hanya untuk pengujian dengan server tiruan.
+        String override = System.getProperty("openkasir.midtrans.baseurl");
+        return midtransServerKey().map(k -> override != null
+                ? new MidtransClient(k, override)
+                : new MidtransClient(k, settings.isMidtransProduction()));
+    }
+
+    private static void validateMidtransKey(String key, boolean production) {
+        if (key.contains("Mid-client-")) {
+            throw new IllegalArgumentException("Itu Client Key. Yang dipakai adalah Server Key (Mid-server-...)");
+        }
+        if (!key.contains("Mid-server-")) {
+            throw new IllegalArgumentException("Format Server Key tidak dikenali (harus mengandung Mid-server-)");
+        }
+        boolean sandboxKey = key.startsWith("SB-");
+        if (production && sandboxKey) {
+            throw new IllegalArgumentException("Key sandbox (SB-...) tidak bisa dipakai di mode Production");
+        }
+        if (!production && !sandboxKey) {
+            throw new IllegalArgumentException("Mode Sandbox butuh key berawalan SB-Mid-server-");
+        }
+    }
+
+    /** Menyimpan Server Key dalam bentuk terenkripsi (AES-256-GCM). */
+    public void saveMidtransKey(String plainKey, boolean production) {
+        String key = plainKey == null ? "" : plainKey.trim();
+        validateMidtransKey(key, production);
+        settings.setMidtransKeyEnc(secrets.encrypt(key));
+        settings.setMidtransProduction(production);
+        saveSettings();
+    }
+
+    public void changeMidtransEnvironment(boolean production) {
+        String key = midtransServerKey()
+                .orElseThrow(() -> new IllegalArgumentException("Server Key belum diisi"));
+        validateMidtransKey(key, production);
+        settings.setMidtransProduction(production);
+        saveSettings();
+    }
+
+    public void clearMidtransKey() {
+        settings.setMidtransKeyEnc("");
+        saveSettings();
     }
 
     public void saveProduct(Product p) { products.save(p); }
@@ -183,7 +275,19 @@ public final class Store {
 
     public Order checkout(Cart cart, PaymentMethod method, long tendered, String table)
             throws OutOfStockException, InvalidPaymentException {
+        return checkout(cart, method, tendered, table, "");
+    }
+
+    /** gatewayRef = order_id Midtrans yang sudah lunas (wajib untuk QRIS / Virtual Account). */
+    public Order checkout(Cart cart, PaymentMethod method, long tendered, String table, String gatewayRef)
+            throws OutOfStockException, InvalidPaymentException {
         if (cart.isEmpty()) throw new InvalidPaymentException("Keranjang masih kosong");
+        String ref = gatewayRef == null ? "" : gatewayRef.trim();
+        if (method.usesGateway()) {
+            if (ref.isEmpty()) throw new InvalidPaymentException("Pembayaran online belum dikonfirmasi");
+            boolean reused = orders.findAll().stream().anyMatch(o -> ref.equals(o.getGatewayRef()));
+            if (reused) throw new InvalidPaymentException("Pembayaran online ini sudah dipakai di transaksi lain");
+        }
         Cart.Totals totals = cart.totals(settings);
         long received = method.requiresTendered() ? tendered : totals.total();
         long change = method.computeChange(totals.total(), received);
@@ -204,6 +308,7 @@ public final class Store {
         for (OrderLine line : cart.getLines()) order.addLine(new OrderLine(line));
         order.applyTotals(totals);
         order.setPaymentMethod(method.getName());
+        order.setGatewayRef(ref);
         order.setTendered(received);
         order.setChange(change);
 
